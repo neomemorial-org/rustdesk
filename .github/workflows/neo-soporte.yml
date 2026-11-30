@@ -153,6 +153,8 @@ jobs:
         env:
           NEO_VARIANT: ${{ matrix.job.variant }}
           NEO_BROKER_CLIENT_KEY: ${{ secrets.NEO_BROKER_CLIENT_KEY }}
+          # Número de build para la autoactualización del cliente (ver src/neo_update.rs).
+          NEO_BUILD: ${{ github.run_number }}
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           mv ./flutter/build/windows/x64/runner/Release ./rustdesk

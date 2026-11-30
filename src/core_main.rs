@@ -109,6 +109,16 @@ pub fn core_main() -> Option<CoreMainAction> {
     if args.is_empty()
         && hbb_common::config::is_incoming_only()
         && !crate::platform::is_installed()
+    {
+        // Antes que nada, si hay una versión más nueva publicada, actualizar.
+        if crate::neo_update::check_and_update() {
+            return None;
+        }
+    }
+    #[cfg(windows)]
+    if args.is_empty()
+        && hbb_common::config::is_incoming_only()
+        && !crate::platform::is_installed()
         && !crate::platform::is_elevated(None).unwrap_or(false)
     {
         // Al abrir el soporte, pedir elevación una sola vez. Si el usuario acepta,

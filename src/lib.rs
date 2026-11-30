@@ -60,6 +60,8 @@ mod tray;
 mod neo_tray;
 #[cfg(windows)]
 mod neo_notify;
+#[cfg(windows)]
+mod neo_update;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;
