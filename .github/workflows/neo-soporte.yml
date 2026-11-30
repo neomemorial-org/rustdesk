@@ -17,6 +17,10 @@ concurrency:
   group: neo-soporte-${{ github.ref }}
   cancel-in-progress: true
 
+# Necesario para publicar el release de autoactualización del cliente.
+permissions:
+  contents: write
+
 env:
   # Mismos valores que flutter-build.yml: al traer cambios de upstream, copiarlos de ahi.
   SCITER_RUST_VERSION: "1.75"
@@ -205,3 +209,24 @@ jobs:
           name: ${{ matrix.job.artifact }}
           path: ./neo-output/${{ matrix.job.output-exe }}
           if-no-files-found: error
+
+      # Publica el exe del cliente en el release `soporte-cliente` para que la
+      # autoactualizacion lo encuentre (version.txt = run_number + sha256).
+      - name: Publicar release de autoactualizacion
+        if: matrix.job.variant == 'quicksupport'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "./neo-output/${NEO_OUTPUT_EXE}" soporte.exe
+          sha=$(sha256sum soporte.exe | cut -d' ' -f1)
+          printf '%s\n%s\n' "${{ github.run_number }}" "$sha" > version.txt
+          tag=soporte-cliente
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" soporte.exe version.txt --clobber
+          else
+            gh release create "$tag" soporte.exe version.txt \
+              --title "Cliente neoMemorial Soporte" \
+              --notes "Autoactualizacion del cliente. Ultimo build: ${{ github.run_number }}." \
+              --target "$GITHUB_SHA"
+          fi
