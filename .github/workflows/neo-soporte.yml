@@ -155,6 +155,8 @@ jobs:
           NEO_BROKER_CLIENT_KEY: ${{ secrets.NEO_BROKER_CLIENT_KEY }}
           # Número de build para la autoactualización del cliente (ver src/neo_update.rs).
           NEO_BUILD: ${{ github.run_number }}
+          # Dónde busca el cliente la versión nueva (version.txt y soporte.exe).
+          NEO_UPDATE_URL: "https://github.com/neomemorial-org/rustdesk/releases/download/soporte-cliente"
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           mv ./flutter/build/windows/x64/runner/Release ./rustdesk
