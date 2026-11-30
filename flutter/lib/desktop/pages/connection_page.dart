@@ -309,14 +309,15 @@ class _ConnectionPageState extends State<ConnectionPage>
         Expanded(
             child: Column(
           children: [
-            Row(
-              children: [
-                Flexible(child: _buildRemoteIDTextField(context)),
-              ],
-            ).marginOnly(top: 22),
-            SizedBox(height: 12),
-            Divider().paddingOnly(right: 12),
-            Expanded(child: PeerTabPage()),
+            if (!isOutgoingOnly)
+              Row(
+                children: [
+                  Flexible(child: _buildRemoteIDTextField(context)),
+                ],
+              ).marginOnly(top: 22),
+            if (!isOutgoingOnly) SizedBox(height: 12),
+            if (!isOutgoingOnly) Divider().paddingOnly(right: 12),
+            Expanded(child: PeerTabPage().marginOnly(top: isOutgoingOnly ? 8 : 0)),
           ],
         ).paddingOnly(left: 12.0)),
         if (!isOutgoingOnly) const Divider(height: 1),

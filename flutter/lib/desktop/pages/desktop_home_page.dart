@@ -90,7 +90,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         alignment: Alignment.center,
         child: loadLogo(),
       ),
-      if (!isIncomingOnly) buildTip(context),
+      if (!isIncomingOnly && !isOutgoingOnly) buildTip(context),
       if (!isOutgoingOnly && !isIncomingOnly) buildIDBoard(context),
       if (!isOutgoingOnly && !isIncomingOnly) buildPasswordBoard(context),
       if (isIncomingOnly) const NeoSolicitarSoporte(),
