@@ -414,11 +414,13 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           if (_remember(it)) changed = true;
         }
         if (changed) await _saveDevices();
-        neoPending.assignAll({
+        final pend = {
           for (final it in _items)
             if ((it['id']?.toString() ?? '').isNotEmpty)
               it['id'].toString(): it,
-        });
+        };
+        neoPending.removeWhere((k, v) => !pend.containsKey(k));
+        neoPending.addAll(pend);
         _error = null;
       }
     } catch (e) {
