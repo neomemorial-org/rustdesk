@@ -84,6 +84,10 @@ class _PeerTabPageState extends State<PeerTabPage>
           : int.parse(uiType) == 1
               ? PeerUiType.tile
               : PeerUiType.list;
+    } else if (bind.isOutgoingOnly()) {
+      // neoMemorial Soporte Admin: la lista de equipos arranca en modo lista
+      // (una fila por equipo). El usuario puede cambiarla y su elección queda.
+      peerCardUiType.value = PeerUiType.list;
     }
     hideAbTagsPanel.value =
         bind.mainGetLocalOption(key: kOptionHideAbTagsPanel) == 'Y';
