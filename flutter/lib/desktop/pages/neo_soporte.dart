@@ -557,78 +557,86 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     );
   }
 
-  Widget _list(BuildContext context) {
-    if (_items.isEmpty) {
-      return Text('No hay pedidos pendientes',
+  Widget _devicesList(BuildContext context) {
+    final pendingById = <String, Map<String, dynamic>>{
+      for (final it in _items)
+        if ((it['id']?.toString() ?? '').isNotEmpty)
+          it['id'].toString(): it,
+    };
+    // Un solo listado: los que solicitan soporte van primero, con "Atender" en
+    // su propia fila; el resto de los equipos guardados muestran "Conectar".
+    final ids = <String>[
+      ...pendingById.keys,
+      ..._devices.keys.where((id) => !pendingById.containsKey(id)),
+    ];
+    if (ids.isEmpty) {
+      return Text('No hay equipos todavía',
           style: Theme.of(context).textTheme.bodySmall);
     }
+    final accent = Theme.of(context).colorScheme.primary;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 220),
+      constraints: const BoxConstraints(maxHeight: 360),
       child: ListView(
         shrinkWrap: true,
-        children: _items
-            .map((it) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(children: [
-                    Expanded(
-                      child: Text(
-                        '${formatID(it['id']?.toString() ?? '')}  ·  '
-                        '${it['equipo'] ?? ''}  ·  ${it['usuario'] ?? ''}  ·  '
-                        '${_wait(it['espera_s'])}',
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: _busy ? null : () => _attend(it),
-                      child: const Text('Atender'),
-                    ),
-                  ]),
-                ))
-            .toList(),
-      ),
-    );
-  }
-
-  Widget _savedList(BuildContext context) {
-    if (_devices.isEmpty) return const SizedBox.shrink();
-    final ids = _devices.keys.toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 12),
-        Text('Equipos guardados',
-            style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 220),
-          child: ListView(
-            shrinkWrap: true,
-            children: ids.map((id) {
-              final d = _devices[id]!;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(
+        children: ids.map((id) {
+          final pending = pendingById[id];
+          final d = _devices[id] ??
+              {
+                'equipo': pending?['equipo']?.toString() ?? '',
+                'usuario': pending?['usuario']?.toString() ?? '',
+              };
+          final requesting = pending != null;
+          return Container(
+            margin: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              color: requesting ? accent.withOpacity(0.12) : null,
+              border:
+                  requesting ? Border.all(color: accent.withOpacity(0.5)) : null,
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
                       '${formatID(id)}  ·  ${d['equipo'] ?? ''}  ·  ${d['usuario'] ?? ''}',
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: requesting
+                              ? FontWeight.w600
+                              : FontWeight.normal),
                     ),
-                  ),
-                  ElevatedButton(
-                    onPressed: _busy ? null : () => _reconnect(id),
-                    child: const Text('Conectar'),
-                  ),
-                  IconButton(
-                    tooltip: 'Quitar',
-                    icon: const Icon(Icons.close, size: 16),
-                    onPressed: _busy ? null : () => _forgetDevice(id),
-                  ),
-                ]),
-              );
-            }).toList(),
-          ),
-        ),
-      ],
+                    if (requesting)
+                      Text('Solicita soporte · ${_wait(pending['espera_s'])}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: accent)),
+                  ],
+                ),
+              ),
+              if (requesting)
+                ElevatedButton(
+                  onPressed: _busy ? null : () => _attend(pending),
+                  child: const Text('Atender'),
+                )
+              else
+                ElevatedButton(
+                  onPressed: _busy ? null : () => _reconnect(id),
+                  child: const Text('Conectar'),
+                ),
+              IconButton(
+                tooltip: 'Quitar',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed:
+                    _busy || requesting ? null : () => _forgetDevice(id),
+              ),
+            ]),
+          );
+        }).toList(),
+      ),
     );
   }
 
@@ -643,7 +651,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
         children: [
           Row(children: [
             Expanded(
-              child: Text('Pedidos de soporte',
+              child: Text('Equipos de soporte',
                   style: Theme.of(context).textTheme.titleLarge),
             ),
             if (loggedIn)
@@ -652,10 +660,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           ]),
           const SizedBox(height: 8),
           if (loggedIn)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [_list(context), _savedList(context)],
-            )
+            _devicesList(context)
           else if (_adminConfigured != null)
             _passwordForm(context)
           else if (_error == null)
