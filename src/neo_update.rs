@@ -68,10 +68,16 @@ pub fn check_and_update() -> bool {
     if remote <= local {
         return false;
     }
-    let expected_sha = lines
+    // El sha256 es obligatorio: sin él no se actualiza (evita bajar un exe
+    // alterado si alguien manipulara el archivo publicado).
+    let Some(expected_sha) = lines
         .next()
         .map(|s| s.trim().to_lowercase())
-        .filter(|s| s.len() == 64);
+        .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+    else {
+        log::error!("neo update: version.txt sin sha256 válido, no actualizo");
+        return false;
+    };
     log::info!("neo update: {local} -> {remote}, descargando");
     let Some(bytes) = http_bytes(&format!("{base}/soporte.exe"), 180) else {
         return false;
@@ -80,14 +86,12 @@ pub fn check_and_update() -> bool {
         log::error!("neo update: descarga demasiado chica ({})", bytes.len());
         return false;
     }
-    if let Some(exp) = &expected_sha {
-        let mut h = Sha256::new();
-        h.update(&bytes);
-        let got: String = h.finalize().iter().map(|b| format!("{:02x}", b)).collect();
-        if &got != exp {
-            log::error!("neo update: sha256 no coincide");
-            return false;
-        }
+    let mut h = Sha256::new();
+    h.update(&bytes);
+    let got: String = h.finalize().iter().map(|b| format!("{:02x}", b)).collect();
+    if got != expected_sha {
+        log::error!("neo update: sha256 no coincide, no actualizo");
+        return false;
     }
     let tmp = std::env::temp_dir().join("neoMemorial-Soporte-update.exe");
     if std::fs::write(&tmp, &bytes).is_err() {
