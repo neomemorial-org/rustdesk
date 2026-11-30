@@ -1861,6 +1861,10 @@ class RustdeskImpl {
     return 0;
   }
 
+  String mainNeoVersionLabel({dynamic hint}) {
+    return '';
+  }
+
   String installInstallOptions({dynamic hint}) {
     throw UnimplementedError("installInstallOptions");
   }

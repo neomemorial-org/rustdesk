@@ -2669,6 +2669,11 @@ pub fn main_get_buildin_option(key: String) -> SyncReturn<String> {
     SyncReturn(get_builtin_option(&key))
 }
 
+pub fn main_neo_version_label() -> SyncReturn<String> {
+    let build = option_env!("NEO_BUILD").unwrap_or("dev");
+    SyncReturn(format!("v{} · build {}", crate::VERSION, build))
+}
+
 pub fn main_neo_alive_conn_count() -> SyncReturn<i32> {
     #[cfg(windows)]
     return SyncReturn(crate::Connection::alive_conns().len() as i32);
