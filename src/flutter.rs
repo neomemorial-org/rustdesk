@@ -1345,6 +1345,9 @@ pub fn session_add(
 
     LocalConfig::set_remote_id(&id);
 
+    // Admin (solo saliente): recordar la clave para que "Sesiones recientes"
+    // reconecte sin volver a pedirla. La clave fija del cliente la hace válida.
+    let remember_preset = !is_shared_password && !password.is_empty();
     let mut preset_password = password.clone();
     let shared_password = if is_shared_password {
         // To achieve a flexible password application order, we don't treat shared password as a preset password.
@@ -1379,6 +1382,9 @@ pub fn session_add(
         conn_token,
         login_method,
     );
+    if remember_preset && hbb_common::config::is_outgoing_only() {
+        session.lc.write().unwrap().remember = true;
+    }
 
     let session = Arc::new(session.clone());
     sessions::insert_session(session_id.to_owned(), conn_type, session.clone());

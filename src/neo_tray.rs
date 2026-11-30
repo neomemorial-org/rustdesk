@@ -173,6 +173,10 @@ pub fn run() -> ResultType<()> {
             unsafe {
                 winapi::um::winuser::MessageBeep(winapi::um::winuser::MB_ICONASTERISK);
             }
+            crate::neo_notify::notify(
+                &crate::get_app_name(),
+                "Un equipo está solicitando soporte. Abrí la consola para atenderlo.",
+            );
             open_func();
         }
 

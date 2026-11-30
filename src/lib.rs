@@ -58,6 +58,8 @@ mod port_forward_mux;
 mod tray;
 #[cfg(windows)]
 mod neo_tray;
+#[cfg(windows)]
+mod neo_notify;
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod whiteboard;
