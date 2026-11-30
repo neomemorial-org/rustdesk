@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
@@ -10,6 +11,8 @@ import 'package:window_manager/window_manager.dart';
 
 const _kBroker = 'https://apps-soporte-broker.kc54fe.easypanel.host';
 const _kTokenOption = 'neo-broker-token';
+const _kDevicesOption = 'neo-devices';
+const _kPermPassOption = 'neo-perm-pass';
 const _kTimeout = Duration(seconds: 40);
 
 class _BrokerError implements Exception {
@@ -65,7 +68,6 @@ class _NeoSolicitarSoporteState extends State<NeoSolicitarSoporte>
     with WindowListener {
   String? _rid;
   String? _cancel;
-  String? _sentPassword;
   String? _error;
   bool _busy = false;
   Timer? _renew;
@@ -85,10 +87,12 @@ class _NeoSolicitarSoporteState extends State<NeoSolicitarSoporte>
   @override
   void initState() {
     super.initState();
-    gFFI.serverModel.serverPasswd.addListener(_onPasswordChanged);
     windowManager.addListener(this);
     windowManager.setSkipTaskbar(true);
     _autoTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (bind.mainGetLocalOption(key: _kPermPassOption).isEmpty) {
+        await _ensurePermanentPassword();
+      }
       final visible = await windowManager.isVisible();
       if (!mounted) return;
       if (visible && !_visible) {
@@ -124,22 +128,31 @@ class _NeoSolicitarSoporteState extends State<NeoSolicitarSoporte>
   bool get _ready =>
       int.tryParse(gFFI.serverModel.serverId.text.replaceAll(' ', '')) !=
           null &&
-      gFFI.serverModel.serverPasswd.text.length > 1;
+      bind.mainGetLocalOption(key: _kPermPassOption).isNotEmpty;
+
+  // Contraseña fija propia de este equipo (distinta en cada PC). Queda guardada
+  // y se informa al servicio, así el técnico reconecta sin volver a pedirla.
+  Future<void> _ensurePermanentPassword() async {
+    var pw = bind.mainGetLocalOption(key: _kPermPassOption);
+    if (pw.isEmpty) {
+      const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+      final r = Random.secure();
+      pw = List.generate(10, (_) => chars[r.nextInt(chars.length)]).join();
+    }
+    final ok = await bind.mainSetPermanentPasswordWithResult(password: pw);
+    if (ok) {
+      await bind.mainSetOption(
+          key: 'verification-method', value: 'use-permanent-password');
+      await bind.mainSetLocalOption(key: _kPermPassOption, value: pw);
+    }
+  }
 
   @override
   void dispose() {
-    gFFI.serverModel.serverPasswd.removeListener(_onPasswordChanged);
     windowManager.removeListener(this);
     _renew?.cancel();
     _autoTimer?.cancel();
     super.dispose();
-  }
-
-  void _onPasswordChanged() {
-    final pw = gFFI.serverModel.serverPasswd.text;
-    if (_rid != null && !_busy && pw != _sentPassword && pw.length > 1) {
-      _send();
-    }
   }
 
   Future<void> _send() async {
@@ -152,7 +165,7 @@ class _NeoSolicitarSoporteState extends State<NeoSolicitarSoporte>
       return;
     }
     final id = gFFI.serverModel.serverId.text.replaceAll(' ', '');
-    final pw = gFFI.serverModel.serverPasswd.text;
+    final pw = bind.mainGetLocalOption(key: _kPermPassOption);
     if (!_ready) {
       setState(() {
         _auto = true;
@@ -175,7 +188,6 @@ class _NeoSolicitarSoporteState extends State<NeoSolicitarSoporte>
       });
       _rid = r['rid']?.toString();
       _cancel = r['cancel']?.toString();
-      _sentPassword = pw;
       final vence = r['vence_s'];
       _renew?.cancel();
       if (vence is num && vence > 120) {
@@ -294,6 +306,9 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
   String _token = '';
   bool? _adminConfigured;
   List<Map<String, dynamic>> _items = [];
+  // Equipos vistos alguna vez: id -> {password, equipo, usuario}. Guardado solo
+  // en esta PC, para reconectar sin volver a pedir un pedido ni la contraseña.
+  Map<String, Map<String, String>> _devices = {};
   String? _error;
   bool _busy = false;
   bool _polling = false;
@@ -305,6 +320,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
   void initState() {
     super.initState();
     _token = bind.mainGetLocalOption(key: _kTokenOption);
+    _loadDevices();
     _timer = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
     _tick();
   }
@@ -324,6 +340,54 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     await bind.mainSetLocalOption(key: _kTokenOption, value: token);
   }
 
+  void _loadDevices() {
+    try {
+      final raw = bind.mainGetLocalOption(key: _kDevicesOption);
+      if (raw.isNotEmpty) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        _devices = m.map((k, v) =>
+            MapEntry(k, Map<String, String>.from(v as Map)));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveDevices() async {
+    await bind.mainSetLocalOption(
+        key: _kDevicesOption, value: jsonEncode(_devices));
+  }
+
+  bool _remember(Map<String, dynamic> it) {
+    final id = it['id']?.toString() ?? '';
+    final pw = it['password']?.toString() ?? '';
+    if (id.isEmpty || pw.isEmpty) return false;
+    final prev = _devices[id];
+    final next = {
+      'password': pw,
+      'equipo': it['equipo']?.toString() ?? '',
+      'usuario': it['usuario']?.toString() ?? '',
+    };
+    if (prev != null &&
+        prev['password'] == next['password'] &&
+        prev['equipo'] == next['equipo'] &&
+        prev['usuario'] == next['usuario']) {
+      return false;
+    }
+    _devices[id] = next;
+    return true;
+  }
+
+  void _reconnect(String id) {
+    final pw = _devices[id]?['password'];
+    if (pw == null || pw.isEmpty) return;
+    connect(context, id, password: pw, isSharedPassword: false);
+  }
+
+  Future<void> _forgetDevice(String id) async {
+    _devices.remove(id);
+    await _saveDevices();
+    if (mounted) setState(() {});
+  }
+
   Future<void> _tick() async {
     if (_polling || _busy) return;
     _polling = true;
@@ -340,6 +404,11 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
         _items = list is List
             ? list.whereType<Map<String, dynamic>>().toList()
             : [];
+        var changed = false;
+        for (final it in _items) {
+          if (_remember(it)) changed = true;
+        }
+        if (changed) await _saveDevices();
         _error = null;
       }
     } catch (e) {
@@ -420,8 +489,16 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           headers: _auth);
       final id = r['id']?.toString() ?? '';
       final pw = r['password']?.toString() ?? '';
+      if (id.isNotEmpty && pw.isNotEmpty) {
+        _devices[id] = {
+          'password': pw,
+          'equipo': item['equipo']?.toString() ?? '',
+          'usuario': item['usuario']?.toString() ?? '',
+        };
+        await _saveDevices();
+      }
       if (mounted && id.isNotEmpty) {
-        connect(context, id, password: pw);
+        connect(context, id, password: pw, isSharedPassword: false);
       }
     } catch (e) {
       _error = _errorText(e, byStatus: {
@@ -512,6 +589,49 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     );
   }
 
+  Widget _savedList(BuildContext context) {
+    if (_devices.isEmpty) return const SizedBox.shrink();
+    final ids = _devices.keys.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        Text('Equipos guardados',
+            style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 4),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: ListView(
+            shrinkWrap: true,
+            children: ids.map((id) {
+              final d = _devices[id]!;
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(
+                      '${formatID(id)}  ·  ${d['equipo'] ?? ''}  ·  ${d['usuario'] ?? ''}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: _busy ? null : () => _reconnect(id),
+                    child: const Text('Conectar'),
+                  ),
+                  IconButton(
+                    tooltip: 'Quitar',
+                    icon: const Icon(Icons.close, size: 16),
+                    onPressed: _busy ? null : () => _forgetDevice(id),
+                  ),
+                ]),
+              );
+            }).toList(),
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loggedIn = _token.isNotEmpty;
@@ -532,7 +652,10 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           ]),
           const SizedBox(height: 8),
           if (loggedIn)
-            _list(context)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [_list(context), _savedList(context)],
+            )
           else if (_adminConfigured != null)
             _passwordForm(context)
           else if (_error == null)
