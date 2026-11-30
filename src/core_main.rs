@@ -106,6 +106,18 @@ pub fn core_main() -> Option<CoreMainAction> {
         i += 1;
     }
     #[cfg(windows)]
+    if args.is_empty()
+        && hbb_common::config::is_incoming_only()
+        && !crate::platform::is_installed()
+        && !crate::platform::is_elevated(None).unwrap_or(false)
+    {
+        // Al abrir el soporte, pedir elevación una sola vez. Si el usuario acepta,
+        // la copia elevada toma el relevo y esta termina; si cancela, sigue sin elevar.
+        if crate::neo_tray::try_self_elevate() {
+            return None;
+        }
+    }
+    #[cfg(windows)]
     if args.is_empty() {
         crate::neo_tray::ensure_running();
     }

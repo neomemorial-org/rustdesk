@@ -7,6 +7,13 @@ const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const BROKER_PENDING_URL: &str =
     "https://apps-soporte-broker.kc54fe.easypanel.host/v1/admin/solicitudes";
 
+// Pide elevación (UAC) al abrir el cliente, para que la sesión del técnico
+// entre con privilegios de administrador. Devuelve true si se lanzó la copia
+// elevada (y hay que cerrar esta); false si el usuario canceló o falló.
+pub fn try_self_elevate() -> bool {
+    matches!(crate::platform::elevate(""), Ok(true))
+}
+
 pub fn enabled() -> bool {
     use hbb_common::config::{is_incoming_only, is_outgoing_only};
     (is_incoming_only() || is_outgoing_only()) && !crate::platform::is_installed()
