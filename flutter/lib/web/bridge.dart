@@ -1865,6 +1865,10 @@ class RustdeskImpl {
     return '';
   }
 
+  bool mainNeoLog({required String msg, dynamic hint}) {
+    return true;
+  }
+
   String installInstallOptions({dynamic hint}) {
     throw UnimplementedError("installInstallOptions");
   }

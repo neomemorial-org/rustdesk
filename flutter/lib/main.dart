@@ -39,6 +39,22 @@ Future<void> main(List<String> args) async {
   earlyAssert();
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Registra en el log de Rust cualquier excepción de la UI (build/layout/async)
+  // para poder diagnosticar pantallas en blanco en builds de release.
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    try {
+      bind.mainNeoLog(
+          msg: 'FlutterError: ${details.exceptionAsString()} | ${details.stack}');
+    } catch (_) {}
+  };
+  WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
+    try {
+      bind.mainNeoLog(msg: 'PlatformError: $error | $stack');
+    } catch (_) {}
+    return false;
+  };
+
   debugPrint("launch args: $args");
   kBootArgs = List.from(args);
 

@@ -658,10 +658,17 @@ class _DesktopTabState extends State<DesktopTab>
                         ),
                         Offstage(
                             offstage: !showTitle,
-                            child: const Text(
-                              "Soporte remoto",
-                              style: TextStyle(fontSize: 13),
-                            ).marginOnly(left: 6))
+                            child: Builder(builder: (_) {
+                              String t = "Soporte remoto";
+                              try {
+                                final v = bind.mainNeoVersionLabel();
+                                if (v.isNotEmpty) t = "Soporte remoto  $v";
+                              } catch (_) {}
+                              return Text(
+                                t,
+                                style: const TextStyle(fontSize: 13),
+                              );
+                            }).marginOnly(left: 6))
                       ]).marginOnly(
                         left: 5,
                         right: 10,

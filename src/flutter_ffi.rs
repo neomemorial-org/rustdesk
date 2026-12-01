@@ -2674,6 +2674,11 @@ pub fn main_neo_version_label() -> SyncReturn<String> {
     SyncReturn(format!("v{} · build {}", crate::VERSION, build))
 }
 
+pub fn main_neo_log(msg: String) -> SyncReturn<bool> {
+    log::error!("[neo-ui] {}", msg);
+    SyncReturn(true)
+}
+
 pub fn main_neo_alive_conn_count() -> SyncReturn<i32> {
     #[cfg(windows)]
     return SyncReturn(crate::Connection::alive_conns().len() as i32);
