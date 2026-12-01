@@ -331,7 +331,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
   void dispose() {
     _timer?.cancel();
     neoAttendHandler = null;
-    neoPending.clear();
+    neoPending.value = {};
     _p0.dispose();
     _p1.dispose();
     super.dispose();
@@ -397,7 +397,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     _polling = true;
     try {
       if (_token.isEmpty) {
-        neoPending.clear();
+        neoPending.value = {};
         if (_adminConfigured == null) {
           final r = await _call('GET', '/v1/estado');
           _adminConfigured = r['admin_configurado'] == true;
@@ -414,13 +414,11 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           if (_remember(it)) changed = true;
         }
         if (changed) await _saveDevices();
-        final pend = {
+        neoPending.value = {
           for (final it in _items)
             if ((it['id']?.toString() ?? '').isNotEmpty)
               it['id'].toString(): it,
         };
-        neoPending.removeWhere((k, v) => !pend.containsKey(k));
-        neoPending.addAll(pend);
         _error = null;
       }
     } catch (e) {
@@ -428,7 +426,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
         await _setToken('');
         _adminConfigured = null;
         _items = [];
-        neoPending.clear();
+        neoPending.value = {};
         _error = 'La sesión venció. Ingresá la clave de nuevo.';
       } else {
         _error = _errorText(e);
@@ -574,8 +572,10 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
   // "Sesiones recientes"). Los conocidos muestran "Atender" en su propia fila
   // de esa lista, así no se duplican acá arriba.
   Widget _newPendingList(BuildContext context) {
-    final recentIds =
-        gFFI.recentPeersModel.peers.map((p) => p.id).toSet();
+    Set<String> recentIds = {};
+    try {
+      recentIds = gFFI.recentPeersModel.peers.map((p) => p.id).toSet();
+    } catch (_) {}
     final news = _items
         .where((it) => !recentIds.contains(it['id']?.toString() ?? ''))
         .toList();
