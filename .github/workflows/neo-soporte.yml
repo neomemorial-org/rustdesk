@@ -220,13 +220,17 @@ jobs:
         run: |
           cp "./neo-output/${NEO_OUTPUT_EXE}" soporte.exe
           sha=$(sha256sum soporte.exe | cut -d' ' -f1)
-          printf '%s\n%s\n' "${{ github.run_number }}" "$sha" > version.txt
+          build="${{ github.run_number }}"
+          printf '%s\n%s\n' "$build" "$sha" > version.txt
           tag=soporte-cliente
+          fecha=$(date -u +'%Y-%m-%d %H:%M UTC')
+          commit="${GITHUB_SHA:0:7}"
+          title="Cliente neoMemorial Soporte — build ${build}"
+          notes="Build ${build} · ${fecha} · commit ${commit} · sha256 ${sha}"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" soporte.exe version.txt --clobber
+            gh release edit "$tag" --title "$title" --notes "$notes"
           else
             gh release create "$tag" soporte.exe version.txt \
-              --title "Cliente neoMemorial Soporte" \
-              --notes "Autoactualizacion del cliente. Ultimo build: ${{ github.run_number }}." \
-              --target "$GITHUB_SHA"
+              --title "$title" --notes "$notes" --target "$GITHUB_SHA"
           fi
