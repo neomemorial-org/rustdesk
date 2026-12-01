@@ -26,13 +26,16 @@ Widget neoAttendButton(BuildContext context, String id) {
         return const SizedBox.shrink();
       }
       final data = item;
-      return ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          visualDensity: VisualDensity.compact,
+      return Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+          ),
+          onPressed: () => neoAttendHandler?.call(context, data),
+          child: const Text('Atender'),
         ),
-        onPressed: () => neoAttendHandler?.call(context, data),
-        child: const Text('Atender'),
-      ).marginOnly(right: 6);
+      );
     },
   );
 }
