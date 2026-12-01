@@ -658,9 +658,9 @@ class _DesktopTabState extends State<DesktopTab>
                         ),
                         Offstage(
                             offstage: !showTitle,
-                            child: Text(
-                              "Soporte remoto  ${bind.mainNeoVersionLabel()}",
-                              style: const TextStyle(fontSize: 13),
+                            child: const Text(
+                              "Soporte remoto",
+                              style: TextStyle(fontSize: 13),
                             ).marginOnly(left: 6))
                       ]).marginOnly(
                         left: 5,

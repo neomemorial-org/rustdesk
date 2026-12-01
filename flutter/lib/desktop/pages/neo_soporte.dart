@@ -8,7 +8,6 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:flutter_hbb/common/widgets/neo_attend.dart';
 
 const _kBroker = 'https://apps-soporte-broker.kc54fe.easypanel.host';
 const _kTokenOption = 'neo-broker-token';
@@ -322,7 +321,6 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     super.initState();
     _token = bind.mainGetLocalOption(key: _kTokenOption);
     _loadDevices();
-    neoAttendHandler = (ctx, item) => _attend(item);
     _timer = Timer.periodic(const Duration(seconds: 3), (_) => _tick());
     _tick();
   }
@@ -330,8 +328,6 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
   @override
   void dispose() {
     _timer?.cancel();
-    neoAttendHandler = null;
-    neoPending.value = {};
     _p0.dispose();
     _p1.dispose();
     super.dispose();
@@ -397,7 +393,6 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     _polling = true;
     try {
       if (_token.isEmpty) {
-        neoPending.value = {};
         if (_adminConfigured == null) {
           final r = await _call('GET', '/v1/estado');
           _adminConfigured = r['admin_configurado'] == true;
@@ -414,11 +409,6 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           if (_remember(it)) changed = true;
         }
         if (changed) await _saveDevices();
-        neoPending.value = {
-          for (final it in _items)
-            if ((it['id']?.toString() ?? '').isNotEmpty)
-              it['id'].toString(): it,
-        };
         _error = null;
       }
     } catch (e) {
@@ -426,7 +416,6 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
         await _setToken('');
         _adminConfigured = null;
         _items = [];
-        neoPending.value = {};
         _error = 'La sesión venció. Ingresá la clave de nuevo.';
       } else {
         _error = _errorText(e);
@@ -568,61 +557,86 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     );
   }
 
-  // Solo los pedidos de equipos que la consola todavía no conoce (no están en
-  // "Sesiones recientes"). Los conocidos muestran "Atender" en su propia fila
-  // de esa lista, así no se duplican acá arriba.
-  Widget _newPendingList(BuildContext context) {
-    Set<String> recentIds = {};
-    try {
-      recentIds = gFFI.recentPeersModel.peers.map((p) => p.id).toSet();
-    } catch (_) {}
-    final news = _items
-        .where((it) => !recentIds.contains(it['id']?.toString() ?? ''))
-        .toList();
-    if (news.isEmpty) {
-      return Text(
-        'No hay pedidos de equipos nuevos. Los pedidos de equipos ya conocidos '
-        'aparecen como "Atender" en la lista de abajo.',
-        style: Theme.of(context).textTheme.bodySmall,
-      );
+  Widget _devicesList(BuildContext context) {
+    final pendingById = <String, Map<String, dynamic>>{
+      for (final it in _items)
+        if ((it['id']?.toString() ?? '').isNotEmpty)
+          it['id'].toString(): it,
+    };
+    // Un solo listado: los que solicitan soporte van primero, con "Atender" en
+    // su propia fila; el resto de los equipos guardados muestran "Conectar".
+    final ids = <String>[
+      ...pendingById.keys,
+      ..._devices.keys.where((id) => !pendingById.containsKey(id)),
+    ];
+    if (ids.isEmpty) {
+      return Text('No hay equipos todavía',
+          style: Theme.of(context).textTheme.bodySmall);
     }
     final accent = Theme.of(context).colorScheme.primary;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: news.map((it) {
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(6),
-            color: accent.withOpacity(0.12),
-            border: Border.all(color: accent.withOpacity(0.5)),
-          ),
-          child: Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${formatID(it['id']?.toString() ?? '')}  ·  ${it['equipo'] ?? ''}  ·  ${it['usuario'] ?? ''}',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  Text('Solicita soporte · ${_wait(it['espera_s'])}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: accent)),
-                ],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 360),
+      child: ListView(
+        shrinkWrap: true,
+        children: ids.map((id) {
+          final pending = pendingById[id];
+          final d = _devices[id] ??
+              {
+                'equipo': pending?['equipo']?.toString() ?? '',
+                'usuario': pending?['usuario']?.toString() ?? '',
+              };
+          final requesting = pending != null;
+          return Container(
+            margin: const EdgeInsets.symmetric(vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              color: requesting ? accent.withOpacity(0.12) : null,
+              border:
+                  requesting ? Border.all(color: accent.withOpacity(0.5)) : null,
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${formatID(id)}  ·  ${d['equipo'] ?? ''}  ·  ${d['usuario'] ?? ''}',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: requesting
+                              ? FontWeight.w600
+                              : FontWeight.normal),
+                    ),
+                    if (requesting)
+                      Text('Solicita soporte · ${_wait(pending['espera_s'])}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: accent)),
+                  ],
+                ),
               ),
-            ),
-            ElevatedButton(
-              onPressed: _busy ? null : () => _attend(it),
-              child: const Text('Atender'),
-            ),
-          ]),
-        );
-      }).toList(),
+              if (requesting)
+                ElevatedButton(
+                  onPressed: _busy ? null : () => _attend(pending),
+                  child: const Text('Atender'),
+                )
+              else
+                ElevatedButton(
+                  onPressed: _busy ? null : () => _reconnect(id),
+                  child: const Text('Conectar'),
+                ),
+              IconButton(
+                tooltip: 'Quitar',
+                icon: const Icon(Icons.close, size: 16),
+                onPressed:
+                    _busy || requesting ? null : () => _forgetDevice(id),
+              ),
+            ]),
+          );
+        }).toList(),
+      ),
     );
   }
 
@@ -637,7 +651,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
         children: [
           Row(children: [
             Expanded(
-              child: Text('Pedidos de soporte',
+              child: Text('Equipos de soporte',
                   style: Theme.of(context).textTheme.titleLarge),
             ),
             if (loggedIn)
@@ -646,7 +660,7 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
           ]),
           const SizedBox(height: 8),
           if (loggedIn)
-            _newPendingList(context)
+            _devicesList(context)
           else if (_adminConfigured != null)
             _passwordForm(context)
           else if (_error == null)

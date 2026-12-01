@@ -96,7 +96,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
             backgroundColor: Theme.of(context).colorScheme.background,
             body: DesktopTab(
               controller: tabController,
-              showTitle: bind.isIncomingOnly() || bind.isOutgoingOnly(),
+              showTitle: bind.isIncomingOnly(),
               tail: Offstage(
                 offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
                 child: ActionIcon(
