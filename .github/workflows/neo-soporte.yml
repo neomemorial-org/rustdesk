@@ -223,14 +223,33 @@ jobs:
           build="${{ github.run_number }}"
           printf '%s\n%s\n' "$build" "$sha" > version.txt
           tag=soporte-cliente
-          fecha=$(date -u +'%Y-%m-%d %H:%M UTC')
+          TZ='America/Argentina/Buenos_Aires'
+          export TZ
+          today=$(date +'%Y.%m.%d')
+          fecha=$(date +'%Y-%m-%d %H:%M')
           commit="${GITHUB_SHA:0:7}"
-          title="Cliente neoMemorial Soporte — build ${build}"
-          notes="Build ${build} · ${fecha} · commit ${commit} · sha256 ${sha}"
+          # Version visible AAAA.MM.DD.rev; rev se reinicia cada dia. Se calcula
+          # leyendo la version anterior publicada en el release.
+          exists=0
+          prev=""
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" soporte.exe version.txt --clobber
+            exists=1
+            prev=$(gh release view "$tag" --json body -q .body 2>/dev/null \
+              | grep -oE '[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+' | head -1 || true)
+          fi
+          if [ -n "$prev" ] && [ "${prev%.*}" = "$today" ]; then
+            rev=$(( ${prev##*.} + 1 ))
+          else
+            rev=1
+          fi
+          disp="${today}.${rev}"
+          printf '%s\n' "$disp" > web-version.txt
+          title="neoMemorial Soporte — versión ${disp}"
+          notes="Versión ${disp} · build ${build} · ${fecha} · commit ${commit} · sha256 ${sha}"
+          if [ "$exists" = "1" ]; then
+            gh release upload "$tag" soporte.exe version.txt web-version.txt --clobber
             gh release edit "$tag" --title "$title" --notes "$notes"
           else
-            gh release create "$tag" soporte.exe version.txt \
+            gh release create "$tag" soporte.exe version.txt web-version.txt \
               --title "$title" --notes "$notes" --target "$GITHUB_SHA"
           fi
