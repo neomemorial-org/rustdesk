@@ -3338,21 +3338,9 @@ Widget buildErrorBanner(BuildContext context,
 }
 
 String getDesktopTabLabel(String peerId, String alias) {
-  String label = alias.isEmpty ? peerId : alias;
-  try {
-    String peer = bind.mainGetPeerSync(id: peerId);
-    Map<String, dynamic> config = jsonDecode(peer);
-    if (config['info']['hostname'] is String) {
-      String hostname = config['info']['hostname'];
-      if (hostname.isNotEmpty &&
-          !label.toLowerCase().contains(hostname.toLowerCase())) {
-        label += "@$hostname";
-      }
-    }
-  } catch (e) {
-    debugPrint("Failed to get hostname:$e");
-  }
-  return label;
+  // La pestaña muestra el nombre con el que se renombro el equipo (el alias), o
+  // el ID formateado si no tiene alias. Sin el hostname.
+  return alias.isEmpty ? formatID(peerId) : alias;
 }
 
 sessionRefreshVideo(SessionID sessionId, PeerInfo pi) async {
