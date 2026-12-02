@@ -572,17 +572,14 @@ class _NeoPedidosPanelState extends State<NeoPedidosPanel> {
     );
   }
 
-  // Solo pedidos de equipos que la consola todavía no tiene guardados. Los
-  // equipos ya conocidos muestran "Atender" (si piden soporte) o "Conectar" en
-  // su propia fila de la lista de abajo, así no se duplican acá arriba.
+  // Todos los pedidos de soporte activos (equipos guardados o no), cada uno con
+  // "Atender". Los equipos guardados que NO piden soporte no se listan acá: se
+  // conectan desde su propia fila de la lista de abajo ("Conectar").
   Widget _newPendingList(BuildContext context) {
-    final news = _items
-        .where((it) => !_devices.containsKey(it['id']?.toString() ?? ''))
-        .toList();
+    final news = _items.toList();
     if (news.isEmpty) {
       return Text(
-        'Sin pedidos nuevos. Los equipos conocidos aparecen con "Atender" o '
-        '"Conectar" en la lista de abajo.',
+        'No hay pedidos de soporte en este momento.',
         style: Theme.of(context).textTheme.bodySmall,
       );
     }

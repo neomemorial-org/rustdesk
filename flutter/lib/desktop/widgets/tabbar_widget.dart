@@ -662,8 +662,20 @@ class _DesktopTabState extends State<DesktopTab>
                               String t = "Soporte remoto";
                               try {
                                 final v = bind.mainNeoVersionLabel();
-                                if (v.isNotEmpty) t = "Soporte remoto  $v";
-                              } catch (_) {}
+                                if (v.isNotEmpty) {
+                                  t = "Soporte remoto  $v";
+                                } else {
+                                  try {
+                                    bind.mainNeoLog(
+                                        msg: 'mainNeoVersionLabel empty');
+                                  } catch (_) {}
+                                }
+                              } catch (e) {
+                                try {
+                                  bind.mainNeoLog(
+                                      msg: 'mainNeoVersionLabel threw: $e');
+                                } catch (_) {}
+                              }
                               return Text(
                                 t,
                                 style: const TextStyle(fontSize: 13),
