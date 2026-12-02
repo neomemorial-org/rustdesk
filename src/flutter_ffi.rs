@@ -2676,8 +2676,12 @@ pub fn main_get_buildin_option(key: String) -> SyncReturn<String> {
 }
 
 pub fn main_neo_version_label() -> SyncReturn<String> {
-    let build = option_env!("NEO_BUILD").unwrap_or("dev");
-    SyncReturn(format!("v{} · build {}", crate::VERSION, build))
+    // Version visible = fecha y hora del build (AAAA.MM.DD.HH.MM), inyectada por
+    // el workflow. Sin ella (build local), cae al numero de build.
+    match option_env!("NEO_BUILD_TIME") {
+        Some(t) if !t.is_empty() => SyncReturn(t.to_string()),
+        _ => SyncReturn(format!("build {}", option_env!("NEO_BUILD").unwrap_or("dev"))),
+    }
 }
 
 pub fn main_neo_log(msg: String) -> SyncReturn<bool> {

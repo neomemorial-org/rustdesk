@@ -658,29 +658,10 @@ class _DesktopTabState extends State<DesktopTab>
                         ),
                         Offstage(
                             offstage: !showTitle,
-                            child: Builder(builder: (_) {
-                              String t = "Soporte remoto";
-                              try {
-                                final v = bind.mainNeoVersionLabel();
-                                if (v.isNotEmpty) {
-                                  t = "Soporte remoto  $v";
-                                } else {
-                                  try {
-                                    bind.mainNeoLog(
-                                        msg: 'mainNeoVersionLabel empty');
-                                  } catch (_) {}
-                                }
-                              } catch (e) {
-                                try {
-                                  bind.mainNeoLog(
-                                      msg: 'mainNeoVersionLabel threw: $e');
-                                } catch (_) {}
-                              }
-                              return Text(
-                                t,
-                                style: const TextStyle(fontSize: 13),
-                              );
-                            }).marginOnly(left: 6))
+                            child: const Text(
+                              "Soporte remoto",
+                              style: TextStyle(fontSize: 13),
+                            ).marginOnly(left: 6))
                       ]).marginOnly(
                         left: 5,
                         right: 10,

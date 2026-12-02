@@ -173,7 +173,25 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     onHover: (value) => _editHover.value = value,
                   ),
                 ),
-              )
+              ),
+            Positioned(
+              bottom: 8,
+              right: 10,
+              child: Builder(builder: (_) {
+                String v = '';
+                try {
+                  v = bind.mainNeoVersionLabel();
+                } catch (_) {}
+                if (v.isEmpty) return const SizedBox.shrink();
+                return Text(
+                  v,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey.withOpacity(0.6),
+                  ),
+                );
+              }),
+            ),
           ],
         ),
       ),
