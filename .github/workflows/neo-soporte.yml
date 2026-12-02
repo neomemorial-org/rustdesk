@@ -56,12 +56,14 @@ jobs:
               app-exe: "neoMemorial Soporte.exe",
               output-exe: "neoMemorial-Soporte.exe",
               artifact: neoMemorial-Soporte-windows-x64,
+              update-tag: soporte-cliente,
             }
           - {
               variant: management,
               app-exe: "neoMemorial Soporte Admin.exe",
               output-exe: "neoMemorial-Soporte-Admin.exe",
               artifact: neoMemorial-Soporte-Admin-windows-x64,
+              update-tag: soporte-admin,
             }
     env:
       NEO_APP_EXE: ${{ matrix.job.app-exe }}
@@ -159,8 +161,9 @@ jobs:
           NEO_BROKER_CLIENT_KEY: ${{ secrets.NEO_BROKER_CLIENT_KEY }}
           # Número de build para la autoactualización del cliente (ver src/neo_update.rs).
           NEO_BUILD: ${{ github.run_number }}
-          # Dónde busca el cliente la versión nueva (version.txt y soporte.exe).
-          NEO_UPDATE_URL: "https://github.com/neomemorial-org/rustdesk/releases/download/soporte-cliente"
+          # Dónde busca cada variante su versión nueva (version.txt y soporte.exe):
+          # el cliente en soporte-cliente, el Admin en soporte-admin.
+          NEO_UPDATE_URL: "https://github.com/neomemorial-org/rustdesk/releases/download/${{ matrix.job.update-tag }}"
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           mv ./flutter/build/windows/x64/runner/Release ./rustdesk
@@ -251,5 +254,46 @@ jobs:
             gh release edit "$tag" --title "$title" --notes "$notes"
           else
             gh release create "$tag" soporte.exe version.txt web-version.txt \
+              --title "$title" --notes "$notes" --target "$GITHUB_SHA"
+          fi
+
+      # Publica el exe del Admin en el release `soporte-admin` para que el Admin
+      # se autoactualice desde su propio exe (NO desde el del cliente).
+      - name: Publicar release del Admin (autoactualizacion)
+        if: matrix.job.variant == 'management'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "./neo-output/${NEO_OUTPUT_EXE}" soporte.exe
+          sha=$(sha256sum soporte.exe | cut -d' ' -f1)
+          build="${{ github.run_number }}"
+          printf '%s\n%s\n' "$build" "$sha" > version.txt
+          tag=soporte-admin
+          TZ='America/Argentina/Buenos_Aires'
+          export TZ
+          today=$(date +'%Y.%m.%d')
+          fecha=$(date +'%Y-%m-%d %H:%M')
+          commit="${GITHUB_SHA:0:7}"
+          exists=0
+          prev=""
+          if gh release view "$tag" >/dev/null 2>&1; then
+            exists=1
+            prev=$(gh release view "$tag" --json body -q .body 2>/dev/null \
+              | grep -oE '[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]+' | head -1 || true)
+          fi
+          if [ -n "$prev" ] && [ "${prev%.*}" = "$today" ]; then
+            rev=$(( ${prev##*.} + 1 ))
+          else
+            rev=1
+          fi
+          disp="${today}.${rev}"
+          title="neoMemorial Soporte Admin — versión ${disp}"
+          notes="Versión ${disp} · build ${build} · ${fecha} · commit ${commit} · sha256 ${sha}"
+          if [ "$exists" = "1" ]; then
+            gh release upload "$tag" soporte.exe version.txt --clobber
+            gh release edit "$tag" --title "$title" --notes "$notes"
+          else
+            gh release create "$tag" soporte.exe version.txt \
               --title "$title" --notes "$notes" --target "$GITHUB_SHA"
           fi

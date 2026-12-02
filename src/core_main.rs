@@ -107,10 +107,11 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     #[cfg(windows)]
     if args.is_empty()
-        && hbb_common::config::is_incoming_only()
+        && (hbb_common::config::is_incoming_only() || hbb_common::config::is_outgoing_only())
         && !crate::platform::is_installed()
     {
         // Antes que nada, si hay una versión más nueva publicada, actualizar.
+        // Cada variante baja la suya (NEO_UPDATE_URL apunta a su propio release).
         if crate::neo_update::check_and_update() {
             return None;
         }
