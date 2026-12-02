@@ -103,6 +103,13 @@ fn main() {
     ] {
         println!("cargo:rerun-if-env-changed={k}");
     }
+    // Reemite el numero y la fecha/hora del build como rustc-env. Cargo rastrea
+    // los valores de rustc-env (a diferencia de option_env! sobre el entorno
+    // ambiente), asi que el binario nunca queda con un valor cacheado viejo.
+    for k in ["NEO_BUILD", "NEO_BUILD_TIME"] {
+        let v = std::env::var(k).unwrap_or_default();
+        println!("cargo:rustc-env={k}={v}");
+    }
     hbb_common::gen_version();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]

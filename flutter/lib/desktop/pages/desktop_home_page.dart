@@ -175,8 +175,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ),
               ),
             Positioned(
-              bottom: 8,
-              right: 10,
+              bottom: 9,
+              // En el Admin (con engranaje abajo a la izquierda) va a su derecha;
+              // en el cliente queda abajo a la derecha, lejos del estado.
+              left: isOutgoingOnly ? 42 : null,
+              right: isOutgoingOnly ? null : 12,
               child: Builder(builder: (_) {
                 String v = '';
                 try {
