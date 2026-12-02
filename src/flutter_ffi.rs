@@ -2339,7 +2339,13 @@ pub fn cm_get_config(name: String) -> String {
 }
 
 pub fn main_get_build_date() -> String {
-    crate::BUILD_DATE.to_string()
+    // Fecha y hora reales de compilacion de este build (AAAA.MM.DD HH:MM, hora
+    // de Buenos Aires), inyectadas por el workflow. Si no estan, cae al valor
+    // propio de RustDesk.
+    match option_env!("NEO_BUILD_TIME") {
+        Some(t) if !t.is_empty() => t.to_string(),
+        _ => crate::BUILD_DATE.to_string(),
+    }
 }
 
 pub fn translate(name: String, locale: String) -> SyncReturn<String> {

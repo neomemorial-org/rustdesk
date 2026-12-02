@@ -155,10 +155,16 @@ jobs:
           fi
         shell: bash
 
+      - name: Fecha y hora de compilacion
+        shell: bash
+        run: |
+          echo "NEO_BUILD_TIME=$(TZ='America/Argentina/Buenos_Aires' date +'%Y.%m.%d %H:%M')" >> "$GITHUB_ENV"
+
       - name: Build rustdesk
         env:
           NEO_VARIANT: ${{ matrix.job.variant }}
           NEO_BROKER_CLIENT_KEY: ${{ secrets.NEO_BROKER_CLIENT_KEY }}
+          NEO_BUILD_TIME: ${{ env.NEO_BUILD_TIME }}
           # Número de build para la autoactualización del cliente (ver src/neo_update.rs).
           NEO_BUILD: ${{ github.run_number }}
           # Dónde busca cada variante su versión nueva (version.txt y soporte.exe):

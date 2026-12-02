@@ -91,6 +91,18 @@ fn install_android_deps() {
 }
 
 fn main() {
+    // Recompilar cuando cambian los parametros de build de neo, para que el
+    // numero de build y la fecha/hora queden siempre actualizados (si no, el
+    // cache de cargo dejaria valores viejos compilados con option_env!).
+    for k in [
+        "NEO_BUILD",
+        "NEO_BUILD_TIME",
+        "NEO_VARIANT",
+        "NEO_UPDATE_URL",
+        "NEO_BROKER_CLIENT_KEY",
+    ] {
+        println!("cargo:rerun-if-env-changed={k}");
+    }
     hbb_common::gen_version();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
